@@ -97,7 +97,7 @@ playMove([C|T], N, [C|NewT], Player):-
     playMove(T, NextN, NewT, Player)
     .
 
-applyIt(Board, NewBoard) :-
+applyIt(_Board, NewBoard) :-
     retractall(board(_)),
     assert(board(NewBoard))
     .
@@ -132,7 +132,7 @@ gameOver(Board) :-
     \+ validMove(Board, 7)
     .
 
-gagne(Board, Move, Player) :- fail. % to complete
+gagne(_Board, _Move, _Player) :- fail. % to complete
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -143,8 +143,7 @@ gagne(Board, Move, Player) :- fail. % to complete
 % --- useful predicat for IA models ---
 
 winningMove(Board, Move, Player) :-
-    Move > 1,
-    Move < 8,
+    between(1, 7, Move),
     validMove(Board, Move),
     playMove(Board, Move, NewBoard, Player),
     gagne(NewBoard, Move, Player)
@@ -154,7 +153,7 @@ winningMove(Board, Move, Player) :-
 
 % --- IA MODELS ---
 
-randomIA(Board, Move, Player) :-
+randomIA(Board, Move, _Player) :-
     repeat,
     random_between(1, 7, Move),
     validMove(Board, Move)
@@ -162,15 +161,13 @@ randomIA(Board, Move, Player) :-
 
 
 wAndB(Board, Move, Player) :-
-    (   winningMove(Board, tempMove, Player)
-    ->  Move = tempMove,
-        !
+    (   winningMove(Board, Move, Player)
+    ->  true
     ;   changePlayer(Player, OtherPlayer),
-        (   winningMove(Board, tempMove, OtherPlayer)
-        ->  Move = tempMove,
-            !  
+        (   winningMove(Board, Move, OtherPlayer)
+        ->  true
         ;   randomIA(Board, Move, Player),
-            !
+            true
         )
     )
     .
