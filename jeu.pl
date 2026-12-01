@@ -172,6 +172,89 @@ wAndB(Board, Move, Player) :-
     )
     .
 
+% --- Minimax ---
+%looking every possible move and evaluating the best of them
+
+validMoves(Board, [M1, M2, M3, M4, M5, M6, M7],Player) :-
+    (validMove(Board, 1) -> M1 = 1 ; M1 = 0),
+    (validMove(Board, 2) -> M2 = 2 ; M2 = 0),
+    (validMove(Board, 3) -> M3 = 3 ; M3 = 0),
+    (validMove(Board, 4) -> M4 = 4 ; M4 = 0),
+    (validMove(Board, 5) -> M5 = 5 ; M5 = 0),
+    (validMove(Board, 6) -> M6 = 6 ; M6 = 0),
+    (validMove(Board, 7) -> M7 = 7 ; M7 = 0).
+
+%%% inutile debut
+scoreMove(Board, M, Player, S) :-
+    playMove(Board, M, NewBoard, Player),
+    (   gagne(NewBoard, M, Player)
+    ->  S = 1
+    ;
+    ->  changePlayer(Player, OtherPlayer),
+        (   winningMove(NewBoard, _, OtherPlayer)
+        ->  S = -1
+        ;   S = 0
+        )
+    ).
+
+
+
+scoreList(Board, Player, [M1], [S1]) :-
+    scoreMove(Board, M1, Player, S1)
+    .
+
+scoreList(Board, Player, [M1|Ms], [S1|Ss]) :-
+    scoreMove(Board, M1, Player, S1),
+    scoreList(Board, Player, Ms, Ss)
+    .
+
+findMove(Board, Player, [M1], [S1], FM) :-
+    (   S1 =:= 1
+    ->  FM = M1; !
+    ).
+
+findMove(Board, Player, [M1|Ms], [S1|Ss], FM) :-
+    (   S1 =:= 1
+    ->  FM = M1; !
+    ;   findMove(Board, Player, Ms, Ss, FM)
+    ).
+
+updateScore(Board, Player, [M1], [S1]) :- 
+    scoreMove(Board, M1, Player, S1),
+    (   S1 =:= 0
+    ->  playMove(Board, M1, NewBoard, Player),
+        changePlayer(Player, OtherPlayer),
+
+        validMove(Board, [Mn1, Mn2, Mn3, Mn4, Mn5, Mn6, Mn7], Player),
+        updateScore(Board, Player, [Mn1, Mn2, Mn3, Mn4, Mn5, Mn6, Mn7], [Sn1, Sn2, Sn3, Sn4, Sn5, Sn6, Sn7])
+
+
+
+%%%inutile fin
+
+% minimax : prend la profondeur D (debug), le plateau Board, le joueur Player et renvoie le meilleur coup Move
+minimax(D, [M,M,M,M,M,M,M], Player, Move) :-
+    empty(M),
+    Move is 4
+    .
+
+minimax(D, Board, Player, Move, Score) :-
+    D2 is D + 1,
+    validMoves(Board, TM, Player),
+    best(D2, Board, Player, TM, Move, Score),
+    !
+    .
+
+% best : prend la profondeur D (debug), le plateau Board, le joueur Player, la liste des coups possibles [M1,...,M7] et renvoie le meilleur coup FM (à implémenter)
+best(D, Board, Player, [M1], FM) :-
+    playMove(Board, M1, NewBoard, Player),
+    changePlayer(Player, OtherPlayer),
+    minimax(D, Board, Player, Move, Score),
+
+
+
+
+
 % to change ia model, just change the predicate called by ia 
 ia(Board, Move, Player) :-
     wAndB(Board, Move, Player)
