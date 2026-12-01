@@ -56,11 +56,11 @@ displayLine(X,[[_|T1],[_|T2],[_|T3],[_|T4],[_|T5],[_|T6],[_|T7]]) :-
 displayBoard :-
     board([C1,C2,C3,C4,C5,C6,C7]),
     writeln('Current Board:'),
-    displayLine(6,[C1,C2,C3,C4,C5,C6,C7]), 
-    displayLine(5,[C1,C2,C3,C4,C5,C6,C7]), 
-    displayLine(4,[C1,C2,C3,C4,C5,C6,C7]), 
-    displayLine(3,[C1,C2,C3,C4,C5,C6,C7]), 
-    displayLine(2,[C1,C2,C3,C4,C5,C6,C7]), 
+    displayLine(6,[C1,C2,C3,C4,C5,C6,C7]),
+    displayLine(5,[C1,C2,C3,C4,C5,C6,C7]),
+    displayLine(4,[C1,C2,C3,C4,C5,C6,C7]),
+    displayLine(3,[C1,C2,C3,C4,C5,C6,C7]),
+    displayLine(2,[C1,C2,C3,C4,C5,C6,C7]),
     displayLine(1,[C1,C2,C3,C4,C5,C6,C7])
     .
 
@@ -81,7 +81,7 @@ column([_,_,_,_,_,M],6,M).
 %.......................................
 
 playMoveInColumn(['?'|T],[Player|T],Player).
-playMoveInColumn([H|T1], [H|T2],Player) :- 
+playMoveInColumn([H|T1], [H|T2],Player) :-
     H \= '?',
     playMoveInColumn(T1, T2, Player)
     .
@@ -122,7 +122,7 @@ validMove([_|T], Move) :-
 % game_over
 %.......................................
 
-gameOver(Board) :- 
+gameOver(Board) :-
     \+ validMove(Board, 1),
     \+ validMove(Board, 2),
     \+ validMove(Board, 3),
@@ -132,7 +132,44 @@ gameOver(Board) :-
     \+ validMove(Board, 7)
     .
 
-gagne(_Board, _Move, _Player) :- fail. % to complete
+hauteur(Colonne, H) :-
+    include(\==('?'), Colonne, Pions),
+    length(Pions, H)
+    .
+
+getMark(Board, Col, Line, Mark) :-
+    nth1(Col, Board, ListAtCol),
+    nth1(Line, ListAtCol, Mark)
+    .
+direction(1, 0).
+direction(0, 1).
+direction(1, 1).
+direction(1, -1).
+
+gagne(B,IdCol,M) :-
+    nth1(IdCol, B, Col),
+    hauteur(Col, IdHau),
+    gagne2(B, M, IdCol, IdHau)
+    .
+
+gagne2(B, M, IdCol, IdHau) :-
+    direction(DC, DH),
+    count(B, M, IdCol, IdHau, DC, DH, N1),
+    DC2 is -DC,
+    DH2 is -DH,
+    count(B, M, IdCol, IdHau, DC2, DH2, N2),
+    Total is N1 + N2,
+    Total >= 3.
+
+count(B, M, IdCol, IdHau, DC, DH, N) :-
+    Col2 is IdCol + DC,
+    H2 is IdHau + DH,
+    getMark(B, Col2, H2, M),
+    count(B, M, Col2, H2, DC, DH, N1),
+    N is N1 + 1.
+
+count(_, _, _, _, _, _, 0).
+
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -142,7 +179,7 @@ gagne(_Board, _Move, _Player) :- fail. % to complete
 
 % --- useful predicat for IA models ---
 
-winningMove(Board, Move, Player) :-
+gagneningMove(Board, Move, Player) :-
     between(1, 7, Move),
     validMove(Board, Move),
     playMove(Board, Move, NewBoard, Player),
@@ -161,10 +198,10 @@ randomIA(Board, Move, _Player) :-
 
 
 wAndB(Board, Move, Player) :-
-    (   winningMove(Board, Move, Player)
+    (   gagneningMove(Board, Move, Player)
     ->  true
     ;   changePlayer(Player, OtherPlayer),
-        (   winningMove(Board, Move, OtherPlayer)
+        (   gagneningMove(Board, Move, OtherPlayer)
         ->  true
         ;   randomIA(Board, Move, Player),
             true
@@ -191,7 +228,7 @@ scoreMove(Board, M, Player, S) :-
     ->  S = 1
     ;
     ->  changePlayer(Player, OtherPlayer),
-        (   winningMove(NewBoard, _, OtherPlayer)
+        (   gagneningMove(NewBoard, _, OtherPlayer)
         ->  S = -1
         ;   S = 0
         )
@@ -219,7 +256,7 @@ findMove(Board, Player, [M1|Ms], [S1|Ss], FM) :-
     ;   findMove(Board, Player, Ms, Ss, FM)
     ).
 
-updateScore(Board, Player, [M1], [S1]) :- 
+updateScore(Board, Player, [M1], [S1]) :-
     scoreMove(Board, M1, Player, S1),
     (   S1 =:= 0
     ->  playMove(Board, M1, NewBoard, Player),
@@ -255,7 +292,7 @@ best(D, Board, Player, [M1], FM) :-
 
 
 
-% to change ia model, just change the predicate called by ia 
+% to change ia model, just change the predicate called by ia
 ia(Board, Move, Player) :-
     wAndB(Board, Move, Player)
     .
