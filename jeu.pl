@@ -146,11 +146,12 @@ direction(0, 1).
 direction(1, 1).
 direction(1, -1).
 
-gagne(B,IdCol,M) :-
+gagne(B, IdCol, M) :-
     nth1(IdCol, B, Col),
     hauteur(Col, IdHau),
-    gagne2(B, M, IdCol, IdHau)
-    .
+    IdHau > 0,
+    getMark(B, IdCol, IdHau, M),
+    gagne2(B, M, IdCol, IdHau), !.
 
 gagne2(B, M, IdCol, IdHau) :-
     direction(DC, DH),
@@ -164,7 +165,7 @@ gagne2(B, M, IdCol, IdHau) :-
 count(B, M, IdCol, IdHau, DC, DH, N) :-
     Col2 is IdCol + DC,
     H2 is IdHau + DH,
-    getMark(B, Col2, H2, M),
+    getMark(B, Col2, H2, M), !,
     count(B, M, Col2, H2, DC, DH, N1),
     N is N1 + 1.
 
@@ -212,89 +213,205 @@ wAndB(Board, Move, Player) :-
 % --- Minimax ---
 %looking every possible move and evaluating the best of them
 
-validMoves(Board, [M1, M2, M3, M4, M5, M6, M7],Player) :-
-    (validMove(Board, 1) -> M1 = 1 ; M1 = 0),
-    (validMove(Board, 2) -> M2 = 2 ; M2 = 0),
-    (validMove(Board, 3) -> M3 = 3 ; M3 = 0),
-    (validMove(Board, 4) -> M4 = 4 ; M4 = 0),
-    (validMove(Board, 5) -> M5 = 5 ; M5 = 0),
-    (validMove(Board, 6) -> M6 = 6 ; M6 = 0),
-    (validMove(Board, 7) -> M7 = 7 ; M7 = 0).
+validMoves(Board, Moves) :-
+    findall(Move, (between(1, 7, Move), validMove(Board, Move)), Moves).
+    %Fonctionnement : findall/3 exécute la requête Goal de manière exhaustive en déclenchant automatiquement le backtracking sur toutes les branches possibles. À chaque fois que Goal réussit, Prolog copie la valeur instanciée de Template dans une liste interne, puis revient en arrière pour chercher la solution suivante. Une fois toutes les solutions épuisées, il unifie l'ensemble des valeurs collectées avec List (qui vaut [] si aucune solution n'a été trouvée).
+    %+Template (entrée) : Le motif ou la variable (ex. Move, ou un terme composé comme Move-Score) dont on souhaite extraire et enregistrer la valeur à chaque succès de Goal.
+    %:Goal (entrée) : La requête ou conjonction de prédicats Prolog à évaluer (ex. (between(1, 7, Move), validMove(Board, Move))).
+    %-List (sortie) : La liste finale rassemblant toutes les instances de Template produites par les succès successifs de Goal, dans leur ordre de découverte.
 
-%%% inutile debut
-scoreMove(Board, M, Player, S) :-
-    playMove(Board, M, NewBoard, Player),
-    (   gagne(NewBoard, M, Player)
-    ->  S = 1
-    ;
-    ->  changePlayer(Player, OtherPlayer),
-        (   gagneningMove(NewBoard, _, OtherPlayer)
-        ->  S = -1
-        ;   S = 0
-        )
+
+
+
+% minmaxIA(+Board, -BestMove, +Player)
+% Point d'entrée appelé par ia/3.
+% Lance MinMax avec une profondeur de recherche fixée (ex. MaxDepth = 4).
+minmaxIA(Board, BestMove, Player) :-
+    MaxDepth = 4,
+    minimax(MaxDepth, Board, Player, Player, Move, _BestScore),
+    (   Move > 0
+    ->  BestMove = Move
+    ;   validMoves(Board, [BestMove | _])
+    ), !.
+
+% minimax(+Depth, +Board, +MaxPlayer, +CurrentPlayer, -BestMove, -BestScore)
+% Cœur récursif de l'algorithme MinMax :
+% - S'arrête et évalue le plateau si Depth =:= 0 ou si la partie est finie (victoire / plateau plein).
+% - Sinon, génère les coups possibles et appelle best/7 pour explorer l'arbre.
+
+% 1. Cas d'arrêt : profondeur atteinte, victoire déjà acquise ou match nul
+minimax(Depth, Board, MaxPlayer, _CurrentPlayer, 0, Score) :-
+    (   Depth =:= 0
+    ;   hasWon(Board, x)
+    ;   hasWon(Board, o)
+    ;   gameOver(Board)
+    ),
+    evaluate(Board, MaxPlayer, Score), !.
+
+% 2. Cas récursif : exploration des coups valides au niveau courant
+minimax(Depth, Board, MaxPlayer, CurrentPlayer, BestMove, BestScore) :-
+    Depth > 0,
+    validMoves(Board, AvailableMoves),
+    AvailableMoves \= [],
+    best(Depth, Board, MaxPlayer, CurrentPlayer, AvailableMoves, BestMove, BestScore), !.
+
+hasWon(Board, Player) :-
+    between(1, 7, ColIndex),
+    gagne(Board, ColIndex, Player), !.
+% best(+Depth, +Board, +MaxPlayer, +CurrentPlayer, +AvailableMoves, -BestMove, -BestScore)
+% Parcourt la liste des colonnes jouables AvailableMoves pour CurrentPlayer,
+% simule chaque coup, appelle minimax au niveau suivant et retient le meilleur coup via better/8.
+
+% 1. Cas de base : il ne reste qu'un seul coup candidat dans la liste
+best(Depth, Board, MaxPlayer, CurrentPlayer, [SingleMove], SingleMove, MoveScore) :-
+    playMove(Board, SingleMove, NextBoard, CurrentPlayer),
+    changePlayer(CurrentPlayer, NextPlayer),
+    NextDepth is Depth - 1,
+    minimax(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, MoveScore), !.
+
+% 2. Cas récursif : plusieurs coups candidats dans la liste [FirstMove | RemainingMoves]
+best(Depth, Board, MaxPlayer, CurrentPlayer, [FirstMove | RemainingMoves], BestMove, BestScore) :-
+    playMove(Board, FirstMove, NextBoard, CurrentPlayer),
+    changePlayer(CurrentPlayer, NextPlayer),
+    NextDepth is Depth - 1,
+    minimax(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, FirstScore),
+    best(Depth, Board, MaxPlayer, CurrentPlayer, RemainingMoves, BestRemainingMove, BestRemainingScore),
+    better(MaxPlayer, CurrentPlayer, FirstMove, FirstScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore), !.
+
+
+% better(+MaxPlayer, +CurrentPlayer, +Move1, +Score1, +Move2, +Score2, -BestMove, -BestScore)
+% Compare deux coups candidats (Move1/Score1 et Move2/Score2) selon le joueur actif :
+% - Si CurrentPlayer == MaxPlayer (noeud MAX) : on garde le score le plus élevé.
+% - Si CurrentPlayer \== MaxPlayer (noeud MIN) : on garde le score le plus faible.
+% - En cas d'égalité de score : on départage aléatoirement (50/50) pour éviter un jeu déterministe.
+
+% 1. Tour de MAX : Move1 est strictement meilleur que Move2
+better(MaxPlayer, MaxPlayer, Move1, Score1, _Move2, Score2, Move1, Score1) :-
+    Score1 > Score2, !.
+
+% 2. Tour de MIN : Move1 est strictement meilleur (plus petit) que Move2
+better(MaxPlayer, CurrentPlayer, Move1, Score1, _Move2, Score2, Move1, Score1) :-
+    MaxPlayer \== CurrentPlayer,
+    Score1 < Score2, !.
+
+% 3. Égalité de score (pour MAX ou MIN) : choix aléatoire à 50%
+better(_MaxPlayer, _CurrentPlayer, Move1, Score1, Move2, Score2, BestMove, BestScore) :-
+    Score1 =:= Score2,
+    random_between(1, 10, RandomRoll),
+    (   RandomRoll =< 5
+    ->  BestMove = Move1,
+        BestScore = Score1
+    ;   BestMove = Move2,
+        BestScore = Score2
+    ), !.
+
+% 4. Sinon (Move2 est strictement meilleur que Move1)
+better(_MaxPlayer, _CurrentPlayer, _Move1, _Score1, Move2, Score2, Move2, Score2).
+
+% evaluate(+Board, +MaxPlayer, -Score)
+% Attribue un score au plateau Board du point de vue de MaxPlayer
+evaluate(Board, MaxPlayer, Score) :-
+    changePlayer(MaxPlayer, OpponentPlayer),
+    (   hasWon(Board, MaxPlayer)
+    ->  Score = 10000
+    ;   hasWon(Board, OpponentPlayer)
+    ->  Score = -10000
+    ;   gameOver(Board)
+    ->  Score = 0
+    ;   evaluateAllAlignments(Board, MaxPlayer, OpponentPlayer, Score)
     ).
 
+% --- Évaluation des fenêtres de 4 cases alignées ---
+evaluateAllAlignments(Board, MaxPlayer, OpponentPlayer, TotalScore) :-
+    findall(FourCellsWindow, alignmentWindow(Board, FourCellsWindow), AllWindows),
+    sumWindowScores(AllWindows, MaxPlayer, OpponentPlayer, 0, TotalScore).
 
-
-scoreList(Board, Player, [M1], [S1]) :-
-    scoreMove(Board, M1, Player, S1)
+sumWindowScores([], _MaxPlayer, _OpponentPlayer, AccumulatedScore, AccumulatedScore).
+    
+sumWindowScores([CurrentWindow | RemainingWindows], MaxPlayer, OpponentPlayer, AccumulatedScore, TotalScore) :-
+    scoreSingleWindow(CurrentWindow, MaxPlayer, OpponentPlayer, WindowScore),
+    UpdatedScore is AccumulatedScore + WindowScore,
+    sumWindowScores(RemainingWindows, MaxPlayer, OpponentPlayer, UpdatedScore, TotalScore)
     .
 
-scoreList(Board, Player, [M1|Ms], [S1|Ss]) :-
-    scoreMove(Board, M1, Player, S1),
-    scoreList(Board, Player, Ms, Ss)
-    .
-
-findMove(Board, Player, [M1], [S1], FM) :-
-    (   S1 =:= 1
-    ->  FM = M1; !
+% Barème d'une fenêtre de 4 cases alignées
+scoreSingleWindow(FourCellsWindow, MaxPlayer, OpponentPlayer, WindowScore) :-
+    countOccurrences(MaxPlayer, FourCellsWindow, MaxTokensCount),
+    countOccurrences(OpponentPlayer, FourCellsWindow, OpponentTokensCount),
+    countOccurrences('?', FourCellsWindow, EmptyCellsCount),
+    (   MaxTokensCount =:= 3, EmptyCellsCount =:= 1 -> WindowScore = 10   % 3 pions alliés + 1 case libre
+    ;   MaxTokensCount =:= 2, EmptyCellsCount =:= 2 -> WindowScore = 3    % 2 pions alliés + 2 cases libres
+    ;   OpponentTokensCount =:= 3, EmptyCellsCount =:= 1 -> WindowScore = -12  % Menace adverse imminente
+    ;   OpponentTokensCount =:= 2, EmptyCellsCount =:= 2 -> WindowScore = -3
+    ;   WindowScore = 0                                                     % Fenêtre mixte (bloquée) ou vide
     ).
 
-findMove(Board, Player, [M1|Ms], [S1|Ss], FM) :-
-    (   S1 =:= 1
-    ->  FM = M1; !
-    ;   findMove(Board, Player, Ms, Ss, FM)
-    ).
-
-updateScore(Board, Player, [M1], [S1]) :-
-    scoreMove(Board, M1, Player, S1),
-    (   S1 =:= 0
-    ->  playMove(Board, M1, NewBoard, Player),
-        changePlayer(Player, OtherPlayer),
-
-        validMove(Board, [Mn1, Mn2, Mn3, Mn4, Mn5, Mn6, Mn7], Player),
-        updateScore(Board, Player, [Mn1, Mn2, Mn3, Mn4, Mn5, Mn6, Mn7], [Sn1, Sn2, Sn3, Sn4, Sn5, Sn6, Sn7])
-
-
-
-%%%inutile fin
-
-% minimax : prend la profondeur D (debug), le plateau Board, le joueur Player et renvoie le meilleur coup Move
-minimax(D, [M,M,M,M,M,M,M], Player, Move) :-
-    empty(M),
-    Move is 4
+countOccurrences(TargetToken, CellList, OccurrencesCount) :-
+    include(==(TargetToken), CellList, MatchingCells),
+    length(MatchingCells, OccurrencesCount)
     .
 
-minimax(D, Board, Player, Move, Score) :-
-    D2 is D + 1,
-    validMoves(Board, TM, Player),
-    best(D2, Board, Player, TM, Move, Score),
-    !
+% --- Extraction des fenêtres de 4 cases sur le plateau 7x6 ---
+getCell(Board, ColIndex, RowIndex, CellValue) :-
+    nth1(ColIndex, Board, ColumnList),
+    nth1(RowIndex, ColumnList, CellValue)
     .
 
-% best : prend la profondeur D (debug), le plateau Board, le joueur Player, la liste des coups possibles [M1,...,M7] et renvoie le meilleur coup FM (à implémenter)
-best(D, Board, Player, [M1], FM) :-
-    playMove(Board, M1, NewBoard, Player),
-    changePlayer(Player, OtherPlayer),
-    minimax(D, Board, Player, Move, Score),
+% Fenêtres verticales (4 lignes consécutives dans une même colonne)
+alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
+    between(1, 7, ColIndex),
+    between(1, 3, RowIndex),
+    Row2 is RowIndex + 1,
+    Row3 is RowIndex + 2,
+    Row4 is RowIndex + 3,
+    getCell(Board, ColIndex, RowIndex, Cell1),
+    getCell(Board, ColIndex, Row2, Cell2),
+    getCell(Board, ColIndex, Row3, Cell3),
+    getCell(Board, ColIndex, Row4, Cell4)
+    .
 
+% Fenêtres horizontales (4 colonnes consécutives sur une même ligne)
+alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
+    between(1, 4, ColIndex),
+    between(1, 6, RowIndex),
+    Col2 is ColIndex + 1,
+    Col3 is ColIndex + 2,
+    Col4 is ColIndex + 3,
+    getCell(Board, ColIndex, RowIndex, Cell1),
+    getCell(Board, Col2, RowIndex, Cell2),
+    getCell(Board, Col3, RowIndex, Cell3),
+    getCell(Board, Col4, RowIndex, Cell4)
+    .
 
+% Fenêtres diagonales montantes (/)
+alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
+    between(1, 4, ColIndex),
+    between(1, 3, RowIndex),
+    Col2 is ColIndex + 1, Col3 is ColIndex + 2, Col4 is ColIndex + 3,
+    Row2 is RowIndex + 1, Row3 is RowIndex + 2, Row4 is RowIndex + 3,
+    getCell(Board, ColIndex, RowIndex, Cell1),
+    getCell(Board, Col2, Row2, Cell2),
+    getCell(Board, Col3, Row3, Cell3),
+    getCell(Board, Col4, Row4, Cell4)
+    .
+
+% Fenêtres diagonales descendantes (\)
+alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
+    between(1, 4, ColIndex),
+    between(4, 6, RowIndex),
+    Col2 is ColIndex + 1, Col3 is ColIndex + 2, Col4 is ColIndex + 3,
+    Row2 is RowIndex - 1, Row3 is RowIndex - 2, Row4 is RowIndex - 3,
+    getCell(Board, ColIndex, RowIndex, Cell1),
+    getCell(Board, Col2, Row2, Cell2),
+    getCell(Board, Col3, Row3, Cell3),
+    getCell(Board, Col4, Row4, Cell4)
+    .
 
 
 
 % to change ia model, just change the predicate called by ia
 ia(Board, Move, Player) :-
-    wAndB(Board, Move, Player)
+    minmaxIA(Board, Move, Player)
     .
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%     MAIN PROGRAM
