@@ -530,7 +530,7 @@ ia(random, Board, Move, Player)     :- randomIA(Board, Move, Player).
 ia(wandb, Board, Move, Player)      :- wAndB(Board, Move, Player).
 ia(minmax, Board, Move, Player)     :- minmaxIA(Board, Move, Player).
 ia(montecarlo, Board, Move, Player) :- monteCarloIA(Board, Move, Player).
-ia(alphabeta, Board, Move, Player)  :- alphabetaIA(Board, Move, Player).
+ia(alphabeta, Board, Move, Player)  :- alphaBetaIA(Board, Move, Player).
 
 ia(Board, Move, Player) :-
     monteCarloIA(Board, Move, Player)
@@ -573,7 +573,7 @@ map_ai(1, random).
 map_ai(2, wandb).
 map_ai(3, minmax).
 map_ai(4, montecarlo).
-%map_ai(5, alphabeta).
+map_ai(5, alphabeta).
 
 set_players(0) :-
     choose_ai(x, AI_X),
