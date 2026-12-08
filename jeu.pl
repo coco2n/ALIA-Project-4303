@@ -39,8 +39,8 @@ changePlayer(o, x).
 % display
 %.......................................
 
-printCell(x) :- write('\e[91m@\e[0m'), !.
-printCell(o) :- write('\e[93m@\e[0m'), !.
+printCell(x) :- write('\e[91mX\e[0m'), !.
+printCell(o) :- write('\e[93mO\e[0m'), !.
 printCell(C) :- write(C).
 
 displayLine(1,[[H1|_],[H2|_],[H3|_],[H4|_],[H5|_],[H6|_],[H7|_]]) :-
@@ -215,6 +215,40 @@ wAndB(Board, Move, Player) :-
         )
     )
     .
+% --- MonteCarlo ---
+monteCarloIA(Board, BestMove, Player) :-
+    validMoves(Board, Moves),
+    SimulationsPerMove = 200,
+    evaluateMovesMC(Board, Moves, Player, SimulationsPerMove, ScoredMoves),
+    max_member(_BestScore-BestMove, ScoredMoves), !.
+
+evaluateMovesMC(_, [], _, _, []).
+evaluateMovesMC(Board, [Move | Rest], Player, SimulationsPerMove, [Score-Move | RestScored]) :-
+    playMove(Board, Move, NextBoard, Player),
+    changePlayer(Player, NextPlayer),
+    runSimulations(NextBoard, SimulationsPerMove, NextPlayer, Player, 0, Score),
+    evaluateMovesMC(Board, Rest, Player, SimulationsPerMove, RestScored).
+
+runSimulations(_, 0, _, _, Acc, Acc) :- !.
+runSimulations(Board, N, CurrentPlayer, RootPlayer, Acc, TotalScore) :-
+    N > 0,
+    simulateRandomGame(Board, CurrentPlayer, RootPlayer, Result),
+    NewAcc is Acc + Result,
+    N1 is N - 1,
+    runSimulations(Board, N1, CurrentPlayer, RootPlayer, NewAcc, TotalScore).
+        
+simulateRandomGame(Board, CurrentPlayer, RootPlayer, Result) :-
+    (   gameOver(Board)
+    ->  Result = 0.5
+    ;   wAndB(Board, Move, CurrentPlayer),
+        playMove(Board, Move, NextBoard, CurrentPlayer),
+        ( gagne(NextBoard, Move, Current)
+        ->  (Current == RootPlayer -> Result = 1; Result = 0)
+        ;   changePlayer(CurrentPlayer, NextPlayer),
+            simulateRandomGame(NextBoard, NextPlayer, RootPlayer, Result)
+        )
+    ).
+
 
 % --- Minimax ---
 %looking every possible move and evaluating the best of them
@@ -417,7 +451,7 @@ alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
 
 % to change ia model, just change the predicate called by ia
 ia(Board, Move, Player) :-
-    minmaxIA(Board, Move, Player)
+    monteCarloIA(Board, Move, Player)
     .
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%     MAIN PROGRAM
