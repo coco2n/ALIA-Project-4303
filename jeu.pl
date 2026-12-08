@@ -10,10 +10,12 @@
 %%% A Prolog Implementation of connect 4 with IA players
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+:- set_prolog_flag(color_term, true).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%     USEFUL PREDICATES
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 
 % Lit une ligne complète sans point final et la convertit en nombre ou en atome
 read_input(Val) :-
@@ -37,14 +39,18 @@ changePlayer(o, x).
 % display
 %.......................................
 
+printCell(x) :- write('\e[91m@\e[0m'), !.
+printCell(o) :- write('\e[93m@\e[0m'), !.
+printCell(C) :- write(C).
+
 displayLine(1,[[H1|_],[H2|_],[H3|_],[H4|_],[H5|_],[H6|_],[H7|_]]) :-
-    write(H1), write(' | '),
-    write(H2), write(' | '),
-    write(H3), write(' | '),
-    write(H4), write(' | '),
-    write(H5), write(' | '),
-    write(H6), write(' | '),
-    writeln(H7)
+    printCell(H1), write(' | '),
+    printCell(H2), write(' | '),
+    printCell(H3), write(' | '),
+    printCell(H4), write(' | '),
+    printCell(H5), write(' | '),
+    printCell(H6), write(' | '),
+    printCell(H7), nl
     .
 
 displayLine(X,[[_|T1],[_|T2],[_|T3],[_|T4],[_|T5],[_|T6],[_|T7]]) :-
