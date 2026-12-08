@@ -236,19 +236,18 @@ runSimulations(Board, N, CurrentPlayer, RootPlayer, Acc, TotalScore) :-
     NewAcc is Acc + Result,
     N1 is N - 1,
     runSimulations(Board, N1, CurrentPlayer, RootPlayer, NewAcc, TotalScore).
-        
+
 simulateRandomGame(Board, CurrentPlayer, RootPlayer, Result) :-
     (   gameOver(Board)
     ->  Result = 0.5
     ;   wAndB(Board, Move, CurrentPlayer),
         playMove(Board, Move, NextBoard, CurrentPlayer),
-        ( gagne(NextBoard, Move, Current)
-        ->  (Current == RootPlayer -> Result = 1; Result = 0)
+        (   gagne(NextBoard, Move, CurrentPlayer)
+        ->  (CurrentPlayer == RootPlayer -> Result = 1 ; Result = 0)
         ;   changePlayer(CurrentPlayer, NextPlayer),
             simulateRandomGame(NextBoard, NextPlayer, RootPlayer, Result)
         )
     ).
-
 
 % --- Minimax ---
 %looking every possible move and evaluating the best of them
@@ -450,6 +449,13 @@ alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
 
 
 % to change ia model, just change the predicate called by ia
+% ia(+Model, +Board, -Move, +Player)
+ia(random, Board, Move, Player)     :- randomIA(Board, Move, Player).
+ia(wandb, Board, Move, Player)      :- wAndB(Board, Move, Player).
+ia(minmax, Board, Move, Player)     :- minmaxIA(Board, Move, Player).
+ia(montecarlo, Board, Move, Player) :- monteCarloIA(Board, Move, Player).
+ia(alphabeta, Board, Move, Player)  :- alphabetaIA(Board, Move, Player).
+
 ia(Board, Move, Player) :-
     monteCarloIA(Board, Move, Player)
     .
@@ -480,31 +486,52 @@ read_players :-
     read_input(N),
     set_players(N).
 
+choose_ai(Player, AI) :-
+    repeat,
+    nl, write('Choisir l\'IA pour '), write(Player),
+    writeln(' (1: random, 2: wAndB, 3: MinMax, 4: MonteCarlo, 5: AlphaBeta) : '),
+    read_input(Choice),
+    map_ai(Choice, AI), !.
+
+map_ai(1, random).
+map_ai(2, wandb).
+map_ai(3, minmax).
+map_ai(4, montecarlo).
+%map_ai(5, alphabeta).
+
 set_players(0) :-
-    asserta(player(x, computer)),
-    asserta(player(o, computer)), !.
+    choose_ai(x, AI_X),
+    choose_ai(o, AI_O),
+    asserta(player(x, AI_X)),
+    asserta(player(o, AI_O)), !.
 
 set_players(1) :-
     nl, write('Voulez-vous jouer x ou o (x commence) ? '),
     read_input(M),
     human_playing(M), !.
+
 set_players(2) :-
     asserta(player(x, human)),
     asserta(player(o, human)), !.
+
 set_players(_) :-
-    writeln('Entree invalide. Tapez 0., 1. ou 2.'),
+    writeln('Entree invalide. Tapez 0, 1 ou 2.'),
     read_players.
 
 human_playing(M) :-
     (M == 'x' ; M == 'X'),
+    choose_ai(o, AI_O),
     asserta(player(x, human)),
-    asserta(player(o, computer)), !.
+    asserta(player(o, AI_O)), !.
+
 human_playing(M) :-
     (M == 'o' ; M == 'O'),
-    asserta(player(x, computer)),
+    choose_ai(x, AI_X),
+    asserta(player(x, AI_X)),
     asserta(player(o, human)), !.
+
 human_playing(_) :-
-    writeln('Entree invalide. Tapez x. ou o.'),
+    writeln('Entree invalide. Tapez x ou o.'),
     set_players(1).
 
 goodbye :-
@@ -530,10 +557,11 @@ chooseMove(human, Board, Move, Player) :-
     integer(Move),
     validMove(Board, Move), !.
 
-chooseMove(computer, Board, Move, Player) :-
-    writeln('L\'ordinateur reflechit...'),
-    ia(Board, Move, Player),
-    write('L\'ordinateur joue en colonne '), writeln(Move).
+chooseMove(AI, Board, Move, Player) :-
+    AI \== human,
+    write('L\'ordinateur ('), write(AI), writeln(') reflechit...'),
+    ia(AI, Board, Move, Player),
+    write('L\'ordinateur ('), write(AI), write(') joue en colonne '), writeln(Move).
 
 play(Player) :-
     board(Board),
