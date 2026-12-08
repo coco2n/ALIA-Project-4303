@@ -356,7 +356,7 @@ better(_MaxPlayer, _CurrentPlayer, Move1, Score1, Move2, Score2, BestMove, BestS
 better(_MaxPlayer, _CurrentPlayer, _Move1, _Score1, Move2, Score2, Move2, Score2).
 
 % 1. Cas d'arrêt : profondeur atteinte, victoire déjà acquise ou match nul
-alphaBeta(Depth, Board, MaxPlayer, _CurrentPlayer, 0, Score,Alpha,Beta) :-
+alphaBeta(Depth, Board, MaxPlayer, _CurrentPlayer, 0, Score,_,_) :-
     (   Depth =:= 0
     ;   hasWon(Board, x)
     ;   hasWon(Board, o)
