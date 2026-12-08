@@ -274,7 +274,7 @@ minmaxIA(Board, BestMove, Player) :-
     ), !.
 
 alphaBetaIA(Board, BestMove, Player) :-
-    MaxDepth = 6,
+    MaxDepth = 7,
     alphaBeta(MaxDepth, Board, Player, Player, Move, _BestScore, -inf, inf),
     (   Move > 0
     ->  BestMove = Move
@@ -355,6 +355,10 @@ better(_MaxPlayer, _CurrentPlayer, Move1, Score1, Move2, Score2, BestMove, BestS
 % 4. Sinon (Move2 est strictement meilleur que Move1)
 better(_MaxPlayer, _CurrentPlayer, _Move1, _Score1, Move2, Score2, Move2, Score2).
 
+% betterAB : en cas d'égalité, on garde Move1 (évalué en premier, donc valeur fiable)
+betterAB(MaxPlayer, MaxPlayer, M1, S1, _M2, S2, M1, S1) :- S1 >= S2, !.
+betterAB(MaxPlayer, Cur, M1, S1, _M2, S2, M1, S1) :- MaxPlayer \== Cur, S1 =< S2, !.
+betterAB(_, _, _, _, M2, S2, M2, S2).
 % 1. Cas d'arrêt : profondeur atteinte, victoire déjà acquise ou match nul
 alphaBeta(Depth, Board, MaxPlayer, _CurrentPlayer, 0, Score,_,_) :-
     (   Depth =:= 0
@@ -394,7 +398,7 @@ bestAB(Depth, Board, MaxPlayer, MaxPlayer, [FirstMove | RemainingMoves], BestMov
   ;
     (NewAlpha is max(Alpha, MoveScore),
     bestAB(Depth,Board, MaxPlayer, MaxPlayer, RemainingMoves, BestRemainingMove, BestRemainingScore, NewAlpha, Beta),
-    better(MaxPlayer, MaxPlayer, FirstMove, MoveScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
+    betterAB(MaxPlayer, MaxPlayer, FirstMove, MoveScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
     )
   ).
 
@@ -419,7 +423,7 @@ bestAB(Depth, Board, MaxPlayer, CurrentPlayer, [FirstMove | RemainingMoves], Bes
       ;
         (NewBeta is min(FirstScore, Beta),
         bestAB(Depth, Board, MaxPlayer, CurrentPlayer, RemainingMoves, BestRemainingMove, BestRemainingScore, Alpha, NewBeta),
-        better(MaxPlayer, CurrentPlayer, FirstMove, FirstScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
+        betterAB(MaxPlayer, CurrentPlayer, FirstMove, FirstScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
         )
       ).
 
