@@ -234,6 +234,14 @@ minmaxIA(Board, BestMove, Player) :-
     ;   validMoves(Board, [BestMove | _])
     ), !.
 
+alphaBetaIA(Board, BestMove, Player) :-
+    MaxDepth = 5,
+    alphaBeta(MaxDepth, Board, Player, Player, Move, _BestScore, -inf, inf),
+    (   Move > 0
+    ->  BestMove = Move
+    ;   validMoves(Board, [BestMove | _])
+    ), !.
+
 % minimax(+Depth, +Board, +MaxPlayer, +CurrentPlayer, -BestMove, -BestScore)
 % Cœur récursif de l'algorithme MinMax :
 % - S'arrête et évalue le plateau si Depth =:= 0 ou si la partie est finie (victoire / plateau plein).
@@ -308,6 +316,74 @@ better(_MaxPlayer, _CurrentPlayer, Move1, Score1, Move2, Score2, BestMove, BestS
 % 4. Sinon (Move2 est strictement meilleur que Move1)
 better(_MaxPlayer, _CurrentPlayer, _Move1, _Score1, Move2, Score2, Move2, Score2).
 
+% 1. Cas d'arrêt : profondeur atteinte, victoire déjà acquise ou match nul
+alphaBeta(Depth, Board, MaxPlayer, _CurrentPlayer, 0, Score,Alpha,Beta) :-
+    (   Depth =:= 0
+    ;   hasWon(Board, x)
+    ;   hasWon(Board, o)
+    ;   gameOver(Board)
+    ),
+    evaluate(Board, MaxPlayer, Score), !.
+
+% 2. Cas récursif : exploration des coups valides au niveau courant
+alphaBeta(Depth, Board, MaxPlayer, CurrentPlayer, BestMove,BestScore,Alpha,Beta) :-
+    Depth > 0,
+    validMoves(Board, AvailableMoves),
+    AvailableMoves \= [],
+    bestAB(Depth, Board, MaxPlayer, CurrentPlayer, AvailableMoves, BestMove, BestScore, Alpha, Beta), !.
+% best(+Depth, +Board, +MaxPlayer, +CurrentPlayer, +AvailableMoves, -BestMove, -BestScore)
+% Parcourt la liste des colonnes jouables AvailableMoves pour CurrentPlayer,
+% simule chaque coup, appelle minimax au niveau suivant et retient le meilleur coup via better/8.
+
+
+% 1. Max Cas de base : il ne reste qu'un seul coup candidat dans la liste
+bestAB(Depth, Board, MaxPlayer, MaxPlayer, [SingleMove], SingleMove, MoveScore, Alpha, Beta) :-
+    playMove(Board, SingleMove, NextBoard, CurrentPlayer),
+    changePlayer(CurrentPlayer, NextPlayer),
+    NextDepth is Depth - 1,
+    alphaBeta(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, MoveScore, Alpha, Beta), !.
+
+% 2.Max Cas récursif : plusieurs coups candidats dans la liste [FirstMove | RemainingMoves]
+bestAB(Depth, Board, MaxPlayer, MaxPlayer, [FirstMove | RemainingMoves], BestMove, BestScore, Alpha, Beta) :-
+  playMove(Board,FirstMove, NextBoard, MaxPlayer),
+  changePlayer(MaxPlayer, NextPlayer),
+  NextDepth is Depth - 1,
+  alphaBeta(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, MoveScore, Alpha, Beta),
+  ( MoveScore >= Beta
+  -> (BestScore = MoveScore,
+    BestMove = FirstMove)
+  ;
+    (NewAlpha is max(Alpha, MoveScore),
+    bestAB(Depth,Board, MaxPlayer, MaxPlayer, RemainingMoves, BestRemainingMove, BestRemainingScore, NewAlpha, Beta),
+    better(MaxPlayer, MaxPlayer, FirstMove, MoveScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
+    )
+  ).
+
+% 1. Min Cas de base : il ne reste qu'un seul coup candidat dans la liste
+bestAB(Depth, Board, MaxPlayer, CurrentPlayer, [SingleMove], SingleMove, MoveScore, Alpha, Beta) :-
+    MaxPlayer \== CurrentPlayer,
+    playMove(Board, SingleMove, NextBoard, CurrentPlayer),
+    changePlayer(CurrentPlayer, NextPlayer),
+    NextDepth is Depth - 1,
+    alphaBeta(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, MoveScore, Alpha, Beta), !.
+
+% 2.Min Cas récursif : plusieurs coups candidats dans la liste [FirstMove | RemainingMoves]
+bestAB(Depth, Board, MaxPlayer, CurrentPlayer, [FirstMove | RemainingMoves], BestMove, BestScore, Alpha, Beta) :-
+    MaxPlayer \== CurrentPlayer,
+    playMove(Board, FirstMove, NextBoard, CurrentPlayer),
+    changePlayer(CurrentPlayer, NextPlayer),
+    NextDepth is Depth - 1,
+    alphaBeta(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, FirstScore, Alpha, Beta),
+    (Alpha >= FirstScore
+      -> (BestScore = FirstScore,
+        BestMove = FirstMove)
+      ;
+        (NewBeta is min(FirstScore, Beta),
+        bestAB(Depth, Board, MaxPlayer, CurrentPlayer, RemainingMoves, BestRemainingMove, BestRemainingScore, Alpha, NewBeta),
+        better(MaxPlayer, CurrentPlayer, FirstMove, FirstScore, BestRemainingMove, BestRemainingScore, BestMove, BestScore)
+        )
+      ).
+
 % evaluate(+Board, +MaxPlayer, -Score)
 % Attribue un score au plateau Board du point de vue de MaxPlayer
 evaluate(Board, MaxPlayer, Score) :-
@@ -323,11 +399,11 @@ evaluate(Board, MaxPlayer, Score) :-
 
 % --- Évaluation des fenêtres de 4 cases alignées ---
 evaluateAllAlignments(Board, MaxPlayer, OpponentPlayer, TotalScore) :-
-    findall(FourCellsWindow, alignmentWindow(Board, FourCellsWindow), AllWindows),
+    findall(FourCellsWindow, alignmentWindow(Board, FourCellsWindow), AllWindows), %Trouve tous les alignements de 4
     sumWindowScores(AllWindows, MaxPlayer, OpponentPlayer, 0, TotalScore).
 
 sumWindowScores([], _MaxPlayer, _OpponentPlayer, AccumulatedScore, AccumulatedScore).
-    
+
 sumWindowScores([CurrentWindow | RemainingWindows], MaxPlayer, OpponentPlayer, AccumulatedScore, TotalScore) :-
     scoreSingleWindow(CurrentWindow, MaxPlayer, OpponentPlayer, WindowScore),
     UpdatedScore is AccumulatedScore + WindowScore,
@@ -411,7 +487,7 @@ alignmentWindow(Board, [Cell1, Cell2, Cell3, Cell4]) :-
 
 % to change ia model, just change the predicate called by ia
 ia(Board, Move, Player) :-
-    minmaxIA(Board, Move, Player)
+    alphaBetaIA(Board, Move, Player)
     .
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%     MAIN PROGRAM
