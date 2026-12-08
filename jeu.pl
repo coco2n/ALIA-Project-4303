@@ -274,7 +274,7 @@ minmaxIA(Board, BestMove, Player) :-
     ), !.
 
 alphaBetaIA(Board, BestMove, Player) :-
-    MaxDepth = 5,
+    MaxDepth = 6,
     alphaBeta(MaxDepth, Board, Player, Player, Move, _BestScore, -inf, inf),
     (   Move > 0
     ->  BestMove = Move
@@ -377,8 +377,8 @@ alphaBeta(Depth, Board, MaxPlayer, CurrentPlayer, BestMove,BestScore,Alpha,Beta)
 
 % 1. Max Cas de base : il ne reste qu'un seul coup candidat dans la liste
 bestAB(Depth, Board, MaxPlayer, MaxPlayer, [SingleMove], SingleMove, MoveScore, Alpha, Beta) :-
-    playMove(Board, SingleMove, NextBoard, CurrentPlayer),
-    changePlayer(CurrentPlayer, NextPlayer),
+    playMove(Board, SingleMove, NextBoard, MaxPlayer),
+    changePlayer(MaxPlayer, NextPlayer),
     NextDepth is Depth - 1,
     alphaBeta(NextDepth, NextBoard, MaxPlayer, NextPlayer, _IgnoredNextMove, MoveScore, Alpha, Beta), !.
 
