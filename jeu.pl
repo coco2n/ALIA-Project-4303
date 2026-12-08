@@ -673,6 +673,75 @@ init :-
                     ['?','?','?','?','?','?'] ])),
     play(x).
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%     MODE TOURNOI (IA vs IA)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% tournoi(+IA1, +IA2, +NbMatchs)
+% Exemple d'appel : ?- tournoi(minmax, montecarlo, 20).
+tournoi(IA1, IA2, NbMatchs) :-
+    nl,
+    afficher_progression(0, NbMatchs),
+    jouer_serie(NbMatchs, NbMatchs, IA1, IA2, 0, 0, 0, Vic1, Vic2, Nuls),
+    nl, nl, writeln('===================================='),
+    format('Resultat du tournoi (~w matchs) :~n', [NbMatchs]),
+    format(' - Victoires ~w (x) : ~w~n', [IA1, Vic1]),
+    format(' - Victoires ~w (o) : ~w~n', [IA2, Vic2]),
+    format(' - Matchs nuls       : ~w~n', [Nuls]),
+    writeln('====================================').
+
+% Boucle sur le nombre de matchs restants (avec TotalMatchs pour la barre)
+jouer_serie(0, _, _, _, Vic1, Vic2, Nuls, Vic1, Vic2, Nuls) :- !.
+jouer_serie(N, TotalMatchs, IA1, IA2, Acc1, Acc2, AccN, Vic1, Vic2, Nuls) :-
+    N > 0,
+    InitBoard = [ ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'],
+                  ['?','?','?','?','?','?'] ],
+    match_silencieux(InitBoard, x, IA1, IA2, Vainqueur),
+    (   Vainqueur == x   -> Acc1_suiv is Acc1 + 1, Acc2_suiv = Acc2,       AccN_suiv = AccN
+    ;   Vainqueur == o   -> Acc1_suiv = Acc1,       Acc2_suiv is Acc2 + 1, AccN_suiv = AccN
+    ;   /* match nul */     Acc1_suiv = Acc1,       Acc2_suiv = Acc2,       AccN_suiv is AccN + 1
+    ),
+    N1 is N - 1,
+    Joues is TotalMatchs - N1,
+    afficher_progression(Joues, TotalMatchs),
+    jouer_serie(N1, TotalMatchs, IA1, IA2, Acc1_suiv, Acc2_suiv, AccN_suiv, Vic1, Vic2, Nuls).
+
+% Barre de progression dynamique sur 20 blocs : [##########----------] 50% (10/20)
+afficher_progression(Joues, Total) :-
+    Total > 0,
+    Pourcent is (Joues * 100) // Total,
+    BlocsPleins is (Joues * 20) // Total,
+    BlocsVides is 20 - BlocsPleins,
+    repeter_char('#', BlocsPleins, StrPleins),
+    repeter_char('-', BlocsVides, StrVides),
+    format('\rProgression : [~w~w] ~w% (~w/~w)', [StrPleins, StrVides, Pourcent, Joues, Total]),
+    flush_output.
+
+repeter_char(_, 0, "") :- !.
+repeter_char(Char, N, Str) :-
+    N > 0,
+    N1 is N - 1,
+    repeter_char(Char, N1, SubStr),
+    string_concat(Char, SubStr, Str).
+
+% Déroulement d'une partie sans affichage ni modification de la base dynamique
+match_silencieux(Board, Player, IA_X, IA_O, Vainqueur) :-
+    (Player == x -> CurrentIA = IA_X ; CurrentIA = IA_O),
+    ia(CurrentIA, Board, Move, Player),
+    playMove(Board, Move, NewBoard, Player),
+    (   gagne(NewBoard, Move, Player)
+    ->  Vainqueur = Player
+    ;   gameOver(NewBoard)
+    ->  Vainqueur = nul
+    ;   changePlayer(Player, NextPlayer),
+        match_silencieux(NewBoard, NextPlayer, IA_X, IA_O, Vainqueur)
+    ).
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%% End of program
